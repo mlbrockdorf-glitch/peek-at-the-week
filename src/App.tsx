@@ -255,6 +255,9 @@ function ScanScreen({
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
+  const [pantryStatus, setPantryStatus] = useState<"prompt" | "scanning" | "done" | "skipped">("prompt");
+  const [pantryCount, setPantryCount] = useState(0);
+  const pantryFileRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const analyzeImage = async (base64: string, mediaType: string) => {
@@ -321,6 +324,54 @@ function ScanScreen({
   };
 
   const handleSkip = () => onDone([], null);
+
+  const handlePantryFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const dataUrl = e.target?.result as string;
+      const [header, base64] = dataUrl.split(",");
+      const mediaType = header.match(/data:([^;]+)/)?.[1] ?? "image/jpeg";
+      setPantryStatus("scanning");
+      try {
+        const resp = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+          },
+          body: JSON.stringify({
+            model: "claude-sonnet-4-6",
+            max_tokens: 1024,
+            messages: [{
+              role: "user",
+              content: [
+                { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
+                { type: "text", text: `Look at this photo of a pantry or drawer. List all the food ingredients and items you can see. Return ONLY a valid JSON array (no markdown): [{"name":"string","emoji":"string","category":"protein|vegetable|starch|dairy|other"}].` },
+              ],
+            }],
+          }),
+        });
+        const data = await resp.json() as { content: { type: string; text: string }[] };
+        const text = data.content.find(c => c.type === "text")?.text ?? "[]";
+        const match = text.match(/\[[\s\S]*\]/);
+        const parsed: Ingredient[] = match ? JSON.parse(match[0]) : [];
+        const existingNames = new Set(ingredients.map(i => i.name.toLowerCase()));
+        const newOnes = parsed.filter(i => !existingNames.has(i.name.toLowerCase()));
+        setIngredients(prev => {
+          const merged = [...prev, ...newOnes];
+          setChecked(new Set(merged.map((_, idx) => idx)));
+          return merged;
+        });
+        setPantryCount(newOnes.length);
+        setPantryStatus("done");
+      } catch {
+        setPantryStatus("skipped");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-cyan-100 via-blue-100 to-purple-100 flex flex-col items-center justify-center p-4">
@@ -471,6 +522,48 @@ function ScanScreen({
                 </button>
               ))}
             </div>
+            {pantryStatus === "prompt" && (
+              <div className="mb-4 rounded-2xl border-2 border-dashed border-purple-200 bg-purple-50 p-4 text-center">
+                <p className="text-sm font-black text-purple-700 mb-3">🗄️ Want to scan your pantry too?</p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { pantryFileRef.current?.click(); }}
+                    className="flex-1 bg-purple-500 text-white font-bold py-2 rounded-xl text-sm hover:bg-purple-600 transition-all"
+                  >
+                    📸 Yes, scan pantry!
+                  </button>
+                  <button
+                    onClick={() => setPantryStatus("skipped")}
+                    className="flex-1 bg-white text-gray-500 font-bold py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50 transition-all"
+                  >
+                    No thanks →
+                  </button>
+                </div>
+                <input
+                  ref={pantryFileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={e => e.target.files?.[0] && handlePantryFile(e.target.files[0])}
+                />
+              </div>
+            )}
+
+            {pantryStatus === "scanning" && (
+              <div className="mb-4 rounded-2xl border-2 border-purple-200 bg-purple-50 p-4 text-center">
+                <div className="text-2xl animate-spin-slow mb-1">🔍</div>
+                <p className="text-sm font-bold text-purple-600">Scanning pantry...</p>
+              </div>
+            )}
+
+            {pantryStatus === "done" && (
+              <div className="mb-4 rounded-2xl border-2 border-purple-200 bg-purple-50 p-3 text-center">
+                <p className="text-sm font-black text-purple-700">
+                  ✅ Pantry scanned! {pantryCount} new ingredient{pantryCount !== 1 ? "s" : ""} added.
+                </p>
+              </div>
+            )}
+
             <button
               onClick={() => onDone(ingredients.filter((_, i) => checked.has(i)), imagePreview)}
               disabled={checked.size === 0}
