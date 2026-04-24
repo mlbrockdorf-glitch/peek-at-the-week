@@ -536,7 +536,13 @@ function CravingsScreen({
         const text = data.content.find(c => c.type === "text")?.text ?? "[]";
         const match = text.match(/\[[\s\S]*\]/);
         const parsed: CravingOption[] = match ? JSON.parse(match[0]) : [];
-        setOptions(parsed.length >= 3 ? parsed : CRAVING_OPTIONS);
+        const favLabels = FAMILY_FAVORITES.map(f => f.label.toLowerCase());
+        const deduped = parsed.filter(opt =>
+          !favLabels.some(fav => opt.label.toLowerCase().includes(fav) || fav.includes(opt.label.toLowerCase()))
+        );
+        setOptions(deduped.length >= 3 ? deduped : CRAVING_OPTIONS.filter(opt =>
+          !favLabels.some(fav => opt.label.toLowerCase().includes(fav) || fav.includes(opt.label.toLowerCase()))
+        ));
       } catch {
         setOptions(CRAVING_OPTIONS);
       } finally {
@@ -641,7 +647,7 @@ function CravingsScreen({
               type="text"
               value={custom}
               onChange={(e) => setCustom(e.target.value)}
-              placeholder="e.g. Dad's famous chili, Birthday cake pancakes..."
+              placeholder="e.g. Mom's Famous Ragu, Pancakes..."
               className="w-full border-2 border-orange-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-500"
             />
           </div>
