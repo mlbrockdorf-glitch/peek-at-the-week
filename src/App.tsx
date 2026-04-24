@@ -18,6 +18,7 @@ interface DayMeal {
   vegetable: string;
   starch: string;
   description: string;
+  usedIngredients?: string[];
 }
 
 interface MealPlan {
@@ -793,7 +794,7 @@ function PlanScreen({
               role: "user",
               content: `Suggest a single family-friendly dinner for ${day}. Available ingredients include: ${
                 ingredients.map((i) => i.name).join(", ") || "common pantry staples"
-              }. Cravings: ${cravings.join(", ")}. Must differ from: ${meals.map((m) => m.mealName).join(", ")}. Include a protein, vegetable, and starch. Return ONLY valid JSON (no markdown): {"day":"${day}","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string"}`,
+              }. Cravings: ${cravings.join(", ")}. Must differ from: ${meals.map((m) => m.mealName).join(", ")}. Include a protein, vegetable, and starch. Also list which of the available fridge ingredients this meal actually uses up (as an array of short names). Return ONLY valid JSON (no markdown): {"day":"${day}","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string","usedIngredients":["ingredient1","ingredient2"]}`,
             },
           ],
         }),
@@ -851,6 +852,15 @@ function PlanScreen({
                 <p className="text-xs text-gray-500 mt-0.5">
                   {meal.protein} · {meal.vegetable} · {meal.starch}
                 </p>
+                {meal.usedIngredients && meal.usedIngredients.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-1.5">
+                    {meal.usedIngredients.map((ing, j) => (
+                      <span key={j} className="inline-flex items-center gap-0.5 bg-teal-50 border border-teal-200 text-teal-700 text-xs font-semibold px-1.5 py-0.5 rounded-full">
+                        🧊 {ing}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               <span className="text-gray-300 text-xl flex-shrink-0">›</span>
             </button>
@@ -936,7 +946,7 @@ export default function App() {
                 ingredients.length
                   ? ingredients.map((i) => `${i.name} (${i.category})`).join(", ")
                   : "common pantry staples and grocery store items"
-              }. The family's cravings: ${chosen.join("; ")}. Each meal MUST include a distinct protein, vegetable, and starch/grain component. Make meals kid-friendly and exciting! Return ONLY valid JSON (no markdown, no extra text): {"days":[{"day":"Sunday","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string"}, ... 7 items total]}`,
+              }. The family's cravings: ${chosen.join("; ")}. Each meal MUST include a distinct protein, vegetable, and starch/grain component. Make meals kid-friendly and exciting! For each meal, also include a "usedIngredients" array listing which of the available fridge ingredients that meal actually uses (short names only, max 4). Return ONLY valid JSON (no markdown, no extra text): {"days":[{"day":"Sunday","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string","usedIngredients":["ingredient1"]}, ... 7 items total]}`,
             },
           ],
         }),
