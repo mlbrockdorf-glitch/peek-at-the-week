@@ -802,6 +802,7 @@ function PlanScreen({
   const [regeneratingIdx, setRegeneratingIdx] = useState<number | null>(null);
   const [showConfetti, setShowConfetti] = useState(true);
   const [ownedItems, setOwnedItems] = useState<Set<string>>(new Set());
+  const [dismissedItems, setDismissedItems] = useState<Set<string>>(new Set());
 
   const allFridgeItems = Array.from(new Set(
     meals.flatMap(m => m.usedIngredients ?? [])
@@ -809,7 +810,10 @@ function PlanScreen({
 
   const allBuyItems = Array.from(new Set(
     meals.flatMap(m => m.needToBuy ?? [])
-  )).filter(item => !allFridgeItems.map(f => f.toLowerCase()).includes(item.toLowerCase())).sort();
+  )).filter(item =>
+    !allFridgeItems.map(f => f.toLowerCase()).includes(item.toLowerCase()) &&
+    !dismissedItems.has(item)
+  ).sort();
 
   const toggleOwned = (item: string) => {
     setOwnedItems(prev => {
@@ -817,6 +821,11 @@ function PlanScreen({
       next.has(item) ? next.delete(item) : next.add(item);
       return next;
     });
+  };
+
+  const dismissOwned = () => {
+    setDismissedItems(prev => new Set([...prev, ...ownedItems]));
+    setOwnedItems(new Set());
   };
 
   // Compute the upcoming Sunday (or today if today is Sunday)
@@ -901,9 +910,19 @@ function PlanScreen({
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-5">
             {allBuyItems.length > 0 && (
               <div className="mb-3">
-                <p className="text-xs font-black uppercase tracking-wider text-green-600 mb-2">
-                  🛒 Need to Buy — tap to mark as "have it"
-                </p>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs font-black uppercase tracking-wider text-green-600">
+                    🛒 Need to Buy — tap to mark as "have it"
+                  </p>
+                  {ownedItems.size > 0 && (
+                    <button
+                      onClick={dismissOwned}
+                      className="text-xs font-black bg-green-500 text-white px-3 py-1 rounded-full hover:bg-green-600 transition-all"
+                    >
+                      Done ✓
+                    </button>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-2">
                   {allBuyItems.map((item) => (
                     <button
