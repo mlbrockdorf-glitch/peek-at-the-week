@@ -19,6 +19,7 @@ interface DayMeal {
   starch: string;
   description: string;
   usedIngredients?: string[];
+  needToBuy?: string[];
 }
 
 interface MealPlan {
@@ -800,6 +801,23 @@ function PlanScreen({
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [regeneratingIdx, setRegeneratingIdx] = useState<number | null>(null);
   const [showConfetti, setShowConfetti] = useState(true);
+  const [ownedItems, setOwnedItems] = useState<Set<string>>(new Set());
+
+  const allFridgeItems = Array.from(new Set(
+    meals.flatMap(m => m.usedIngredients ?? [])
+  )).sort();
+
+  const allBuyItems = Array.from(new Set(
+    meals.flatMap(m => m.needToBuy ?? [])
+  )).filter(item => !allFridgeItems.map(f => f.toLowerCase()).includes(item.toLowerCase())).sort();
+
+  const toggleOwned = (item: string) => {
+    setOwnedItems(prev => {
+      const next = new Set(prev);
+      next.has(item) ? next.delete(item) : next.add(item);
+      return next;
+    });
+  };
 
   // Compute the upcoming Sunday (or today if today is Sunday)
   const upcomingSunday = (() => {
@@ -839,9 +857,9 @@ function PlanScreen({
           messages: [
             {
               role: "user",
-              content: `Suggest a single family-friendly dinner for ${day}. Available ingredients include: ${
+              content: `Suggest a single family-friendly dinner for ${day}. Available fridge ingredients: ${
                 ingredients.map((i) => i.name).join(", ") || "common pantry staples"
-              }. Cravings: ${cravings.join(", ")}. Must differ from: ${meals.map((m) => m.mealName).join(", ")}. Include a protein, vegetable, and starch. Also list which of the available fridge ingredients this meal actually uses up (as an array of short names). Return ONLY valid JSON (no markdown): {"day":"${day}","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string","usedIngredients":["ingredient1","ingredient2"]}`,
+              }. Cravings: ${cravings.join(", ")}. Must differ from: ${meals.map((m) => m.mealName).join(", ")}. Include a protein, vegetable, and starch. Return ONLY valid JSON (no markdown): {"day":"${day}","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string","usedIngredients":["fridge items used, short names"],"needToBuy":["additional ingredients NOT in the fridge that must be purchased, short names, max 5"]}`,
             },
           ],
         }),
@@ -878,6 +896,47 @@ function PlanScreen({
           <h2 className="text-4xl font-black text-green-700">Your Week is Ready!</h2>
           <p className="text-gray-500 mt-1">Tap any meal card to see details or swap it out</p>
         </div>
+
+        {(allBuyItems.length > 0 || allFridgeItems.length > 0) && (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-5">
+            {allBuyItems.length > 0 && (
+              <div className="mb-3">
+                <p className="text-xs font-black uppercase tracking-wider text-green-600 mb-2">
+                  🛒 Need to Buy — tap to mark as "have it"
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {allBuyItems.map((item) => (
+                    <button
+                      key={item}
+                      onClick={() => toggleOwned(item)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border-2 transition-all ${
+                        ownedItems.has(item)
+                          ? "bg-gray-100 border-gray-200 text-gray-400 line-through"
+                          : "bg-green-50 border-green-400 text-green-700 hover:bg-green-100"
+                      }`}
+                    >
+                      {ownedItems.has(item) ? "✓" : "$"} {item}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {allFridgeItems.length > 0 && (
+              <div>
+                <p className="text-xs font-black uppercase tracking-wider text-teal-600 mb-2">
+                  🧊 Already in your fridge
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {allFridgeItems.map((item) => (
+                    <span key={item} className="inline-flex items-center gap-1 bg-teal-50 border border-teal-200 text-teal-700 text-xs font-semibold px-2.5 py-1 rounded-full">
+                      🧊 {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="space-y-3 mb-6">
           {meals.map((meal, i) => (
@@ -989,11 +1048,11 @@ export default function App() {
           messages: [
             {
               role: "user",
-              content: `Create a fun, family-friendly 7-day dinner meal plan (Sunday through Saturday). Available ingredients: ${
+              content: `Create a fun, family-friendly 7-day dinner meal plan (Sunday through Saturday). Available fridge ingredients: ${
                 ingredients.length
                   ? ingredients.map((i) => `${i.name} (${i.category})`).join(", ")
                   : "common pantry staples and grocery store items"
-              }. The family's cravings: ${chosen.join("; ")}. Each meal MUST include a distinct protein, vegetable, and starch/grain component. Make meals kid-friendly and exciting! For each meal, also include a "usedIngredients" array listing which of the available fridge ingredients that meal actually uses (short names only, max 4). Return ONLY valid JSON (no markdown, no extra text): {"days":[{"day":"Sunday","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string","usedIngredients":["ingredient1"]}, ... 7 items total]}`,
+              }. The family's cravings: ${chosen.join("; ")}. Each meal MUST include a distinct protein, vegetable, and starch/grain component. Make meals kid-friendly and exciting! For each meal include: "usedIngredients" (fridge items actually used, short names, max 4) and "needToBuy" (additional ingredients NOT in the fridge list that need to be purchased, short names, max 5). Return ONLY valid JSON (no markdown, no extra text): {"days":[{"day":"Sunday","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string","usedIngredients":["ingredient1"],"needToBuy":["ingredient2"]}, ... 7 items total]}`,
             },
           ],
         }),
