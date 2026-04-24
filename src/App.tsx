@@ -525,20 +525,36 @@ function ScanScreen({
             {pantryStatus === "prompt" && (
               <div className="mb-4 rounded-2xl border-2 border-dashed border-purple-200 bg-purple-50 p-4 text-center">
                 <p className="text-sm font-black text-purple-700 mb-3">🗄️ Want to scan your pantry too?</p>
-                <div className="flex gap-2">
+                <div className="flex gap-2 mb-2">
                   <button
-                    onClick={() => { pantryFileRef.current?.click(); }}
+                    onClick={() => {
+                      if (pantryFileRef.current) {
+                        pantryFileRef.current.setAttribute("capture", "environment");
+                        pantryFileRef.current.click();
+                      }
+                    }}
                     className="flex-1 bg-purple-500 text-white font-bold py-2 rounded-xl text-sm hover:bg-purple-600 transition-all"
                   >
-                    📸 Yes, scan pantry!
+                    📷 Take Photo
                   </button>
                   <button
-                    onClick={() => setPantryStatus("skipped")}
-                    className="flex-1 bg-white text-gray-500 font-bold py-2 rounded-xl text-sm border border-gray-200 hover:bg-gray-50 transition-all"
+                    onClick={() => {
+                      if (pantryFileRef.current) {
+                        pantryFileRef.current.removeAttribute("capture");
+                        pantryFileRef.current.click();
+                      }
+                    }}
+                    className="flex-1 bg-purple-100 text-purple-700 font-bold py-2 rounded-xl text-sm hover:bg-purple-200 transition-all"
                   >
-                    No thanks →
+                    🖼️ Upload Photo
                   </button>
                 </div>
+                <button
+                  onClick={() => setPantryStatus("skipped")}
+                  className="w-full text-gray-400 font-semibold text-xs py-1 hover:text-gray-600 underline"
+                >
+                  No thanks →
+                </button>
                 <input
                   ref={pantryFileRef}
                   type="file"
