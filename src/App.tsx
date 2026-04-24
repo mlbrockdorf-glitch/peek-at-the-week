@@ -208,7 +208,7 @@ function WelcomeScreen({ onStart }: { onStart: () => void }) {
       <div className="text-center max-w-lg">
         <div className="text-8xl mb-4 animate-bounce">📅</div>
         <h1 className="text-5xl sm:text-6xl font-black text-white drop-shadow-lg mb-2 leading-tight">
-          Peek-at-the-Week!
+          Brockdorf Peek-at-the-Week!
         </h1>
         <p className="text-white text-xl font-bold mb-2 drop-shadow">
           Your family's magical meal planner 🪄
@@ -220,7 +220,7 @@ function WelcomeScreen({ onStart }: { onStart: () => void }) {
           onClick={onStart}
           className="bg-white text-orange-500 font-black text-2xl px-10 py-5 rounded-full shadow-2xl hover:shadow-orange-300/50 transform hover:scale-110 transition-all duration-200 animate-pulse-glow"
         >
-          Start the Adventure! 🎉
+          Brockdorf Girls, Start Planning! 🎉
         </button>
         <div className="flex justify-center gap-4 mt-8 text-4xl animate-float">
           <span>🥦</span><span>🍗</span><span>🥕</span><span>🍚</span><span>🥩</span><span>🫑</span>
