@@ -476,13 +476,62 @@ function ScanScreen({
 
 // ── Cravings Screen ────────────────────────────────────────────────────────
 
+interface CravingOption {
+  label: string;
+  emoji: string;
+  value: string;
+}
+
 function CravingsScreen({
+  apiKey,
+  ingredients,
   onDone,
 }: {
+  apiKey: string;
+  ingredients: Ingredient[];
   onDone: (cravings: string[]) => void;
 }) {
+  const [options, setOptions] = useState<CravingOption[]>([]);
+  const [loading, setLoading] = useState(ingredients.length > 0);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [custom, setCustom] = useState("");
+
+  useEffect(() => {
+    if (ingredients.length === 0) {
+      setOptions(CRAVING_OPTIONS);
+      return;
+    }
+    (async () => {
+      try {
+        const resp = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+            "anthropic-dangerous-direct-browser-access": "true",
+          },
+          body: JSON.stringify({
+            model: "claude-sonnet-4-6",
+            max_tokens: 512,
+            messages: [{
+              role: "user",
+              content: `Based on these fridge/pantry ingredients: ${ingredients.map(i => i.name).join(", ")}, suggest 9 fun kid-friendly dinner craving categories that could realistically be made with these items. Return ONLY a valid JSON array (no markdown): [{"label":"string","emoji":"string","value":"string"}]. Keep labels short (2-3 words), fun, and exciting for kids. The value should be a short description of the meal style.`,
+            }],
+          }),
+        });
+        const data = await resp.json() as { content: { type: string; text: string }[] };
+        const text = data.content.find(c => c.type === "text")?.text ?? "[]";
+        const match = text.match(/\[[\s\S]*\]/);
+        const parsed: CravingOption[] = match ? JSON.parse(match[0]) : [];
+        setOptions(parsed.length >= 3 ? parsed : CRAVING_OPTIONS);
+      } catch {
+        setOptions(CRAVING_OPTIONS);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
 
   const toggle = (i: number) => {
     setSelected((prev) => {
@@ -493,7 +542,7 @@ function CravingsScreen({
   };
 
   const handleNext = () => {
-    const picks = [...selected].map((i) => CRAVING_OPTIONS[i].value);
+    const picks = [...selected].map((i) => options[i].value);
     if (custom.trim()) picks.push(custom.trim());
     onDone(picks.length ? picks : ["anything delicious and family-friendly"]);
   };
@@ -507,26 +556,35 @@ function CravingsScreen({
           <div className="text-6xl mb-3 animate-float">😋</div>
           <h2 className="text-3xl font-black text-orange-600 mb-1">What are you craving?</h2>
           <p className="text-gray-500 mb-6 text-sm">
-            Pick as many as you like! (or skip and we'll surprise you 🎲)
+            {ingredients.length > 0
+              ? "Based on what's in your fridge — pick your favorites! 🎯"
+              : "Pick as many as you like! (or skip and we'll surprise you 🎲)"}
           </p>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-            {CRAVING_OPTIONS.map((opt, i) => (
-              <button
-                key={i}
-                onClick={() => toggle(i)}
-                className={`craving-tile flex flex-col items-center gap-1 p-3 rounded-2xl border-2 font-bold text-sm transition-all duration-200 ${
-                  selected.has(i)
-                    ? "border-orange-400 bg-orange-50 text-orange-700 shadow-md selected"
-                    : "border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50"
-                }`}
-              >
-                <span className="text-3xl">{opt.emoji}</span>
-                <span>{opt.label}</span>
-                {selected.has(i) && <span className="text-orange-500">✓</span>}
-              </button>
-            ))}
-          </div>
+          {loading ? (
+            <div className="py-10 flex flex-col items-center gap-4">
+              <div className="text-5xl animate-spin-slow">🍳</div>
+              <p className="text-orange-500 font-bold">Checking what you can make...</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+              {options.map((opt, i) => (
+                <button
+                  key={i}
+                  onClick={() => toggle(i)}
+                  className={`craving-tile flex flex-col items-center gap-1 p-3 rounded-2xl border-2 font-bold text-sm transition-all duration-200 ${
+                    selected.has(i)
+                      ? "border-orange-400 bg-orange-50 text-orange-700 shadow-md selected"
+                      : "border-gray-200 bg-white text-gray-600 hover:border-orange-200 hover:bg-orange-50"
+                  }`}
+                >
+                  <span className="text-3xl">{opt.emoji}</span>
+                  <span>{opt.label}</span>
+                  {selected.has(i) && <span className="text-orange-500">✓</span>}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="mb-6">
             <p className="text-sm font-bold text-gray-600 mb-2">Or type something specific:</p>
@@ -541,7 +599,8 @@ function CravingsScreen({
 
           <button
             onClick={handleNext}
-            className="w-full bg-gradient-to-r from-orange-500 to-yellow-500 text-white font-black text-xl py-4 rounded-2xl hover:from-orange-600 hover:to-yellow-600 transition-all transform hover:scale-105 shadow-lg"
+            disabled={loading}
+            className="w-full bg-gradient-to-r from-orange-500 to-yellow-500 text-white font-black text-xl py-4 rounded-2xl hover:from-orange-600 hover:to-yellow-600 transition-all transform hover:scale-105 shadow-lg disabled:opacity-40"
           >
             {selected.size === 0 && !custom.trim() ? "Surprise Me! 🎲" : `Let's Cook! 🍳 (${selected.size + (custom.trim() ? 1 : 0)} picks)`}
           </button>
@@ -576,7 +635,10 @@ function GeneratingScreen() {
     <div className="min-h-screen bg-gradient-to-br from-purple-200 via-pink-200 to-orange-200 flex flex-col items-center justify-center p-4">
       <ProgressBar current="generating" />
       <div className="text-center">
-        <div className="text-9xl mb-6 animate-spin-slow">👨‍🍳</div>
+        <div className="text-7xl mb-6 flex justify-center gap-2">
+          <span className="animate-spin-slow inline-block">👩🏼‍🍳</span>
+          <span className="animate-spin-slow inline-block" style={{animationDirection: "reverse"}}>👩🏼‍🍳</span>
+        </div>
         <h2 className="text-4xl font-black text-purple-700 mb-3">Chefs Hattie & Evelyn are cooking!</h2>
         <p className="text-2xl font-bold text-purple-600 mb-2">{COOKING_MESSAGES[msgIdx]}</p>
         <p className="text-gray-500">Creating your perfect week of meals...</p>
@@ -929,7 +991,7 @@ export default function App() {
           ⚠️ {genError}
         </div>
       )}
-      <CravingsScreen onDone={handleCravingsDone} />
+      <CravingsScreen apiKey={apiKey} ingredients={ingredients} onDone={handleCravingsDone} />
     </div>
   );
   if (step === "generating") return <GeneratingScreen />;
