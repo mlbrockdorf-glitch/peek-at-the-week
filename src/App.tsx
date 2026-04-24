@@ -691,6 +691,21 @@ function PlanScreen({
   const [regeneratingIdx, setRegeneratingIdx] = useState<number | null>(null);
   const [showConfetti, setShowConfetti] = useState(true);
 
+  // Compute the upcoming Sunday (or today if today is Sunday)
+  const upcomingSunday = (() => {
+    const today = new Date();
+    const daysUntilSunday = (7 - today.getDay()) % 7;
+    const sun = new Date(today);
+    sun.setDate(today.getDate() + daysUntilSunday);
+    return sun;
+  })();
+
+  const getDayDate = (i: number) => {
+    const d = new Date(upcomingSunday);
+    d.setDate(upcomingSunday.getDate() + i);
+    return d.toLocaleDateString("en-US", { month: "numeric", day: "numeric" });
+  };
+
   useEffect(() => {
     const t = setTimeout(() => setShowConfetti(false), 4000);
     return () => clearTimeout(t);
@@ -769,7 +784,7 @@ function PlanScreen({
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-black uppercase tracking-wider text-gray-500">{meal.day}</p>
+                <p className="text-xs font-black uppercase tracking-wider text-gray-500">{meal.day}, {getDayDate(i)}</p>
                 <p className="font-black text-gray-800 text-base leading-tight truncate">{meal.mealName}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
                   {meal.protein} · {meal.vegetable} · {meal.starch}
