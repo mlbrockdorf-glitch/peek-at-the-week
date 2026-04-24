@@ -68,10 +68,10 @@ const CRAVING_OPTIONS = [
 const FAMILY_FAVORITES = [
   { label: "Tacos", emoji: "🌮", value: "tacos with seasoned meat, toppings, and tortillas" },
   { label: "Breakfast Dinner", emoji: "🍳", value: "breakfast for dinner — eggs, bacon or sausage, and toast or pancakes" },
-  { label: "Butter Noodles", emoji: "🍝", value: "buttery egg noodles or pasta as the starch, simple protein on the side" },
+  { label: "Spaghetti & Meatballs", emoji: "🍝", value: "spaghetti and meatballs with marinara sauce" },
   { label: "Pizza", emoji: "🍕", value: "homemade or store pizza with fun toppings" },
-  { label: "Sloppy Joes", emoji: "🥪", value: "sloppy joe sandwiches on buns with a saucy meat filling" },
-  { label: "Fish", emoji: "🐟", value: "fish fillet dinner — baked, pan-fried, or fish sticks" },
+  { label: "Korean Beef Bowls", emoji: "🥩", value: "Korean-style ground beef bowls with rice and veggies" },
+  { label: "Sitka Salmon", emoji: "🐟", value: "Sitka salmon fillet — baked or pan-seared with veggies and a starch side" },
 ];
 
 const CATEGORY_COLORS: Record<string, string> = {
