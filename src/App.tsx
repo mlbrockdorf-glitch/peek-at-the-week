@@ -245,7 +245,7 @@ function ScanScreen({
   const [errorMsg, setErrorMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const analyzeImage = async (base64: string) => {
+  const analyzeImage = async (base64: string, mediaType: string) => {
     setStatus("scanning");
     setErrorMsg("");
     try {
@@ -266,7 +266,7 @@ function ScanScreen({
               content: [
                 {
                   type: "image",
-                  source: { type: "base64", media_type: "image/jpeg", data: base64 },
+                  source: { type: "base64", media_type: mediaType, data: base64 },
                 },
                 {
                   type: "text",
@@ -300,8 +300,9 @@ function ScanScreen({
     reader.onload = (e) => {
       const dataUrl = e.target?.result as string;
       setImagePreview(dataUrl);
-      const base64 = dataUrl.split(",")[1];
-      analyzeImage(base64);
+      const [header, base64] = dataUrl.split(",");
+      const mediaType = header.match(/data:([^;]+)/)?.[1] ?? "image/jpeg";
+      analyzeImage(base64, mediaType);
     };
     reader.readAsDataURL(file);
   };
