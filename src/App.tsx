@@ -64,6 +64,15 @@ const CRAVING_OPTIONS = [
   { label: "Fish Fridays", emoji: "🐟", value: "fish or seafood dish" },
 ];
 
+const FAMILY_FAVORITES = [
+  { label: "Tacos", emoji: "🌮", value: "tacos with seasoned meat, toppings, and tortillas" },
+  { label: "Breakfast Dinner", emoji: "🍳", value: "breakfast for dinner — eggs, bacon or sausage, and toast or pancakes" },
+  { label: "Butter Noodles", emoji: "🍝", value: "buttery egg noodles or pasta as the starch, simple protein on the side" },
+  { label: "Pizza", emoji: "🍕", value: "homemade or store pizza with fun toppings" },
+  { label: "Sloppy Joes", emoji: "🥪", value: "sloppy joe sandwiches on buns with a saucy meat filling" },
+  { label: "Fish", emoji: "🐟", value: "fish fillet dinner — baked, pan-fried, or fish sticks" },
+];
+
 const CATEGORY_COLORS: Record<string, string> = {
   protein: "bg-red-100 text-red-700 border-red-200",
   vegetable: "bg-green-100 text-green-700 border-green-200",
@@ -495,6 +504,7 @@ function CravingsScreen({
   const [options, setOptions] = useState<CravingOption[]>([]);
   const [loading, setLoading] = useState(ingredients.length > 0);
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [selectedFavs, setSelectedFavs] = useState<Set<number>>(new Set());
   const [custom, setCustom] = useState("");
 
   useEffect(() => {
@@ -542,11 +552,23 @@ function CravingsScreen({
     });
   };
 
+  const toggleFav = (i: number) => {
+    setSelectedFavs((prev) => {
+      const next = new Set(prev);
+      next.has(i) ? next.delete(i) : next.add(i);
+      return next;
+    });
+  };
+
   const handleNext = () => {
     const picks = [...selected].map((i) => options[i].value);
+    const favPicks = [...selectedFavs].map((i) => FAMILY_FAVORITES[i].value);
     if (custom.trim()) picks.push(custom.trim());
-    onDone(picks.length ? picks : ["anything delicious and family-friendly"]);
+    const all = [...picks, ...favPicks];
+    onDone(all.length ? all : ["anything delicious and family-friendly"]);
   };
+
+  const totalSelected = selected.size + selectedFavs.size + (custom.trim() ? 1 : 0);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-100 via-yellow-100 to-lime-100 flex flex-col items-center justify-start p-4 pt-8">
@@ -587,6 +609,31 @@ function CravingsScreen({
             </div>
           )}
 
+          <div className="mb-4">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="flex-1 h-px bg-gray-200" />
+              <p className="text-xs font-black text-gray-400 uppercase tracking-widest whitespace-nowrap">⭐ Family Favorites</p>
+              <div className="flex-1 h-px bg-gray-200" />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {FAMILY_FAVORITES.map((fav, i) => (
+                <button
+                  key={i}
+                  onClick={() => toggleFav(i)}
+                  className={`craving-tile flex flex-col items-center gap-1 p-3 rounded-2xl border-2 font-bold text-sm transition-all duration-200 ${
+                    selectedFavs.has(i)
+                      ? "border-yellow-400 bg-yellow-50 text-yellow-700 shadow-md selected"
+                      : "border-gray-200 bg-white text-gray-600 hover:border-yellow-200 hover:bg-yellow-50"
+                  }`}
+                >
+                  <span className="text-3xl">{fav.emoji}</span>
+                  <span>{fav.label}</span>
+                  {selectedFavs.has(i) && <span className="text-yellow-500">✓</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="mb-6">
             <p className="text-sm font-bold text-gray-600 mb-2">Or type something specific:</p>
             <input
@@ -603,7 +650,7 @@ function CravingsScreen({
             disabled={loading}
             className="w-full bg-gradient-to-r from-orange-500 to-yellow-500 text-white font-black text-xl py-4 rounded-2xl hover:from-orange-600 hover:to-yellow-600 transition-all transform hover:scale-105 shadow-lg disabled:opacity-40"
           >
-            {selected.size === 0 && !custom.trim() ? "Surprise Me! 🎲" : `Let's Cook! 🍳 (${selected.size + (custom.trim() ? 1 : 0)} picks)`}
+            {totalSelected === 0 ? "Surprise Me! 🎲" : `Let's Cook! 🍳 (${totalSelected} picks)`}
           </button>
         </div>
       </div>
