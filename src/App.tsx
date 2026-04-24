@@ -834,9 +834,18 @@ function MealModal({
   meal: DayMeal;
   colorClass: string;
   onClose: () => void;
-  onRegenerate: () => void;
+  onRegenerate: (idea?: string) => void;
   regenerating: boolean;
 }) {
+  const [regenMode, setRegenMode] = useState<null | "choice" | "custom">(null);
+  const [customIdea, setCustomIdea] = useState("");
+
+  const handleDifferentMeal = () => setRegenMode("choice");
+  const handleSuggest = () => { setRegenMode(null); onRegenerate(); };
+  const handleCustomSubmit = () => {
+    if (customIdea.trim()) { setRegenMode(null); onRegenerate(customIdea.trim()); setCustomIdea(""); }
+  };
+
   return (
     <div
       className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50"
@@ -876,10 +885,57 @@ function MealModal({
               </div>
             </div>
           </div>
+          {regenMode === "choice" && (
+            <div className="mt-3 p-3 bg-orange-50 rounded-xl border border-orange-200 space-y-2">
+              <p className="text-xs font-black text-orange-600 uppercase tracking-wide text-center">How do you want to swap it?</p>
+              <div className="flex gap-2">
+                <button
+                  onClick={handleSuggest}
+                  disabled={regenerating}
+                  className="flex-1 bg-orange-400 text-white font-bold py-2 px-2 rounded-xl text-xs hover:bg-orange-500 transition-all disabled:opacity-50"
+                >
+                  ✨ Suggest one!
+                </button>
+                <button
+                  onClick={() => setRegenMode("custom")}
+                  className="flex-1 bg-white text-orange-600 font-bold py-2 px-2 rounded-xl text-xs border border-orange-300 hover:bg-orange-50 transition-all"
+                >
+                  ✏️ I have an idea
+                </button>
+              </div>
+              <button onClick={() => setRegenMode(null)} className="w-full text-gray-400 text-xs underline">Cancel</button>
+            </div>
+          )}
+
+          {regenMode === "custom" && (
+            <div className="mt-3 p-3 bg-orange-50 rounded-xl border border-orange-200 space-y-2">
+              <p className="text-xs font-black text-orange-600 uppercase tracking-wide">What do you want instead?</p>
+              <input
+                type="text"
+                value={customIdea}
+                onChange={e => setCustomIdea(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && handleCustomSubmit()}
+                placeholder="e.g. Chicken stir fry, Grilled salmon..."
+                className="w-full border-2 border-orange-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={handleCustomSubmit}
+                  disabled={!customIdea.trim()}
+                  className="flex-1 bg-orange-400 text-white font-bold py-2 rounded-xl text-xs hover:bg-orange-500 transition-all disabled:opacity-40"
+                >
+                  Make it! 🍳
+                </button>
+                <button onClick={() => setRegenMode(null)} className="flex-1 bg-white text-gray-500 font-bold py-2 rounded-xl text-xs border border-gray-200">Cancel</button>
+              </div>
+            </div>
+          )}
+
           <div className="flex gap-2 mt-4">
             <button
-              onClick={onRegenerate}
-              disabled={regenerating}
+              onClick={handleDifferentMeal}
+              disabled={regenerating || regenMode !== null}
               className="flex-1 bg-orange-100 text-orange-600 font-bold py-2 px-3 rounded-xl hover:bg-orange-200 transition-all text-sm disabled:opacity-50"
             >
               {regenerating ? "🔄 Redoing..." : "🔄 Different Meal"}
@@ -963,7 +1019,7 @@ function PlanScreen({
     return () => clearTimeout(t);
   }, []);
 
-  const regenerateDay = useCallback(async (idx: number) => {
+  const regenerateDay = useCallback(async (idx: number, idea?: string) => {
     setRegeneratingIdx(idx);
     const day = DAYS[idx];
     try {
@@ -981,9 +1037,9 @@ function PlanScreen({
           messages: [
             {
               role: "user",
-              content: `Suggest a single family-friendly dinner for ${day}. Available fridge ingredients: ${
+              content: `Suggest a single family-friendly dinner for ${day}. ${idea ? `The family specifically wants: "${idea}". Build the meal around this idea.` : `Must differ from: ${meals.map((m) => m.mealName).join(", ")}.`} Available fridge ingredients: ${
                 ingredients.map((i) => i.name).join(", ") || "common pantry staples"
-              }. Cravings: ${cravings.join(", ")}. Must differ from: ${meals.map((m) => m.mealName).join(", ")}. Include a protein, vegetable, and starch. Return ONLY valid JSON (no markdown): {"day":"${day}","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string","usedIngredients":["fridge items used, short names"],"needToBuy":["additional ingredients NOT in the fridge that must be purchased, short names, max 5"]}`,
+              }. Cravings: ${cravings.join(", ")}. Include a protein, vegetable, and starch. Return ONLY valid JSON (no markdown): {"day":"${day}","mealName":"string","emoji":"string","protein":"string","vegetable":"string","starch":"string","description":"string","usedIngredients":["fridge items used, short names"],"needToBuy":["additional ingredients NOT in the fridge that must be purchased, short names, max 5"]}`,
             },
           ],
         }),
@@ -1007,7 +1063,33 @@ function PlanScreen({
     }
   }, [apiKey, ingredients, cravings, meals]);
 
-  const handlePrint = () => window.print();
+  const handleEmailDad = () => {
+    const upcomingSunday = (() => {
+      const today = new Date();
+      const d = new Date(today);
+      d.setDate(today.getDate() + (7 - today.getDay()) % 7);
+      return d;
+    })();
+    const getDate = (i: number) => {
+      const d = new Date(upcomingSunday);
+      d.setDate(upcomingSunday.getDate() + i);
+      return d.toLocaleDateString("en-US", { month: "numeric", day: "numeric" });
+    };
+
+    const body = [
+      "Here's the proposed meal plan for the week!\n",
+      ...meals.map((m, i) =>
+        `${m.day}, ${getDate(i)}: ${m.mealName}\n  • Protein: ${m.protein}\n  • Veggie: ${m.vegetable}\n  • Starch: ${m.starch}`
+      ),
+      allBuyItems.length > 0
+        ? `\n🛒 Shopping list:\n${allBuyItems.filter(item => !ownedItems.has(item) && !dismissedItems.has(item)).map(i => `  • $${i}`).join("\n")}`
+        : "",
+      "\n— Sent from Peek-at-the-Week Creator 📅",
+    ].join("\n");
+
+    const mailto = `mailto:mlbrockdorf@uwalumni.com?subject=${encodeURIComponent("Proposed Meal Plan")}&body=${encodeURIComponent(body)}`;
+    window.location.href = mailto;
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-lime-100 via-green-100 to-teal-100 p-4 pb-20">
@@ -1109,10 +1191,10 @@ function PlanScreen({
 
         <div className="flex gap-3">
           <button
-            onClick={handlePrint}
-            className="flex-1 bg-white text-gray-700 font-bold py-3 px-4 rounded-2xl border-2 border-gray-200 hover:border-gray-400 transition-all text-sm shadow-sm"
+            onClick={handleEmailDad}
+            className="flex-1 bg-white text-blue-600 font-bold py-3 px-4 rounded-2xl border-2 border-blue-200 hover:border-blue-400 transition-all text-sm shadow-sm"
           >
-            🖨️ Print Plan
+            📧 Email Plan to Dad
           </button>
           <button
             onClick={onRestart}
@@ -1128,7 +1210,7 @@ function PlanScreen({
           meal={meals[selectedIdx]}
           colorClass={DAY_COLORS[selectedIdx % DAY_COLORS.length]}
           onClose={() => setSelectedIdx(null)}
-          onRegenerate={() => regenerateDay(selectedIdx)}
+          onRegenerate={(idea?: string) => regenerateDay(selectedIdx, idea)}
           regenerating={regeneratingIdx === selectedIdx}
         />
       )}
