@@ -218,7 +218,7 @@ function WelcomeScreen({ onStart }: { onStart: () => void }) {
     <div className="min-h-screen bg-gradient-to-br from-yellow-300 via-orange-300 to-pink-400 flex items-center justify-center p-4">
       <div className="text-center max-w-lg">
         <div className="text-8xl mb-4 animate-bounce">📅</div>
-        <h1 className="text-3xl sm:text-5xl font-black text-white drop-shadow-lg mb-2 whitespace-nowrap">
+        <h1 className="text-3xl sm:text-5xl font-black text-white drop-shadow-lg mb-2 whitespace-nowrap text-center">
           Peek-at-the-Week Creator!
         </h1>
         <p className="text-white text-xl font-bold mb-2 drop-shadow">
