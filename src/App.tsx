@@ -241,6 +241,7 @@ function ScanScreen({
 }) {
   const [status, setStatus] = useState<"idle" | "scanning" | "done" | "error">("idle");
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [checked, setChecked] = useState<Set<number>>(new Set());
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -288,6 +289,7 @@ function ScanScreen({
       const jsonMatch = text.match(/\[[\s\S]*\]/);
       const parsed: Ingredient[] = jsonMatch ? JSON.parse(jsonMatch[0]) : [];
       setIngredients(parsed);
+      setChecked(new Set(parsed.map((_, i) => i)));
       setStatus("done");
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "Something went wrong. Try again!");
@@ -408,31 +410,62 @@ function ScanScreen({
         {status === "done" && (
           <>
             {imagePreview && (
-              <img src={imagePreview} alt="Your fridge" className="rounded-2xl mb-4 max-h-40 mx-auto object-cover w-full" />
+              <img src={imagePreview} alt="Your fridge" className="rounded-2xl mb-3 max-h-36 mx-auto object-cover w-full" />
             )}
-            <div className="text-4xl mb-2">🎉</div>
-            <h2 className="text-2xl font-black text-green-600 mb-1">Great scan!</h2>
-            <p className="text-gray-500 text-sm mb-4">
-              Found <strong>{ingredients.length}</strong> ingredients!
+            <div className="text-3xl mb-1">🎉</div>
+            <h2 className="text-2xl font-black text-green-600 mb-0.5">Great scan!</h2>
+            <p className="text-gray-500 text-sm mb-3">
+              Check off the ingredients you want to use:
             </p>
-            <div className="flex flex-wrap gap-2 justify-center mb-6 max-h-48 overflow-y-auto">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">
+                {checked.size} of {ingredients.length} selected
+              </span>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setChecked(new Set(ingredients.map((_, i) => i)))}
+                  className="text-xs text-green-600 font-bold hover:underline"
+                >
+                  All
+                </button>
+                <button
+                  onClick={() => setChecked(new Set())}
+                  className="text-xs text-gray-400 font-bold hover:underline"
+                >
+                  None
+                </button>
+              </div>
+            </div>
+            <div className="space-y-2 mb-4 max-h-52 overflow-y-auto pr-1">
               {ingredients.map((ing, i) => (
-                <div
+                <button
                   key={i}
-                  className={`ingredient-card flex items-center gap-1 px-3 py-1.5 rounded-full border text-sm font-semibold cursor-default ${
-                    CATEGORY_COLORS[ing.category]
+                  onClick={() => setChecked(prev => {
+                    const next = new Set(prev);
+                    next.has(i) ? next.delete(i) : next.add(i);
+                    return next;
+                  })}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all duration-150 ${
+                    checked.has(i)
+                      ? `${CATEGORY_COLORS[ing.category]} border-current`
+                      : "bg-gray-50 border-gray-200 opacity-45"
                   }`}
                 >
-                  <span>{ing.emoji}</span>
-                  <span>{ing.name}</span>
-                </div>
+                  <span className="text-xl flex-shrink-0">{checked.has(i) ? "✅" : "⬜"}</span>
+                  <span className="text-lg flex-shrink-0">{ing.emoji}</span>
+                  <span className="font-semibold text-sm flex-1">{ing.name}</span>
+                  <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full ${CATEGORY_COLORS[ing.category]}`}>
+                    {ing.category}
+                  </span>
+                </button>
               ))}
             </div>
             <button
-              onClick={() => onDone(ingredients, imagePreview)}
-              className="w-full bg-gradient-to-r from-green-500 to-teal-500 text-white font-black text-xl py-4 rounded-2xl hover:from-green-600 hover:to-teal-600 transition-all transform hover:scale-105 shadow-lg"
+              onClick={() => onDone(ingredients.filter((_, i) => checked.has(i)), imagePreview)}
+              disabled={checked.size === 0}
+              className="w-full bg-gradient-to-r from-green-500 to-teal-500 text-white font-black text-xl py-4 rounded-2xl hover:from-green-600 hover:to-teal-600 transition-all transform hover:scale-105 shadow-lg disabled:opacity-40"
             >
-              Awesome! What's Next? 😋
+              Use {checked.size} Ingredient{checked.size !== 1 ? "s" : ""}! 😋
             </button>
           </>
         )}
@@ -544,7 +577,7 @@ function GeneratingScreen() {
       <ProgressBar current="generating" />
       <div className="text-center">
         <div className="text-9xl mb-6 animate-spin-slow">👨‍🍳</div>
-        <h2 className="text-4xl font-black text-purple-700 mb-3">Chef Claude is cooking!</h2>
+        <h2 className="text-4xl font-black text-purple-700 mb-3">Chefs Hattie & Evelyn are cooking!</h2>
         <p className="text-2xl font-bold text-purple-600 mb-2">{COOKING_MESSAGES[msgIdx]}</p>
         <p className="text-gray-500">Creating your perfect week of meals...</p>
         <div className="flex justify-center gap-3 mt-8 text-5xl">
